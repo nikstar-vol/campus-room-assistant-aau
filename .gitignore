@@ -1,26 +1,7 @@
-# secrets
+# Credentials and local settings
 .env
-firmware/main/secrets.h
-firmware/**/eye_secrets.h
-firmware/eye_secrets.h
-
-# python
-__pycache__/
-*.pyc
-.venv/
-.pytest_cache/
-backend/weights/
-*.pt
-
-# node
-node_modules/
-
-# builds
-firmware/build/
-firmware/build-*/
-web/dist/
-
-# local
-.DS_Store
+secrets.h
+eye_secrets.h
 .idea/
 .vscode/
+.DS_Store

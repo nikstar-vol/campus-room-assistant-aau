@@ -1,40 +1,27 @@
-# Firmware
+# Firmware implementation
 
-ESP-IDF 5.5.4 firmware for the ESP32-S3-EYE. Sources in [firmware/](../firmware/). Messages it exchanges: [CONTRACT.md](CONTRACT.md), connection life cycle: [COMMUNICATION.md](COMMUNICATION.md#4-device-connection-life-cycle).
+The latest project is [06-photo](../firmware/esp32-s3-eye-milestones/06-photo/README.md). Each [milestone](../firmware/esp32-s3-eye-milestones/README.md) has its own ESP-IDF 5.5.4 build. The [MQTT protocol](CONTRACT.md) describes the device's interface.
 
-## Build
+## Camera and inference
 
-- Built **inside Velxio in ESP-IDF mode**. Firmware loaded with File → Upload firmware runs, but never reaches the network (DHCP and ARP work, the TCP SYN to the broker gets no answer).
-- People detection is built with portable scalar kernels (`VELXIO_SCALAR=ON`), because the emulator crashes on the optimised S3 SIMD kernels. A real board uses the native kernels.
-- The [six firmware milestones](../firmware/esp32-s3-eye-milestones/README.md) include Windows build instructions and merged images with empty credentials.
+The camera captures 640 × 480 RGB565 frames. The periodic capture loop runs every 20 seconds. The LCD shows the camera preview. ESP-DL letterboxes a frame to 224 × 224 and runs the ESPDet-Pico S8 v1 pedestrian detector once over the full frame. The count comes from the resulting detections. Inference and camera buffers use the board's PSRAM.
 
-## Secrets
+The Windows build script enables `VELXIO_SCALAR` for milestones with the detector. Those builds use the portable ESP-DL kernels and an included compatibility patch. See the [earlier simulator tests](dev-notes/VELXIO_AND_BROKER_TESTS.md) and [export verification](../firmware/esp32-s3-eye-milestones/BUILD-RESULTS.md) for the results and their scope.
 
-- The broker login, Wi-Fi and ids come from a local header. `connectivity.cpp` includes `eye_secrets.h`. `firmware/eye_secrets.h.txt` and `firmware/main/secrets.h.example` are templates with empty values.
-- Put the `devices` token into your local copy only, never commit it. `firmware/main/secrets.h` and `firmware/eye_secrets.h` are in `.gitignore`.
-- A firmware image built with a real token contains the token. Do not commit or share it.
+## Audio and telemetry
 
-## What the board does
+A separate FreeRTOS task reads 16 kHz PCM over I²S. It computes a relative RMS-based decibel level about once per second and estimates the fraction of energy in the 45–75 Hz band from an FFT about every five seconds. The noise value is a relative microphone measurement, with no SPL calibration.
 
-| Part | Behaviour |
-|---|---|
-| Camera | 640x480 RGB565, one frame every 20 s |
-| People count | ESP-DL `pedestrian_detect` (Pico S8 v1) on the frame, letterboxed to the model input. The number of boxes is `people` |
-| Noise | Microphone over I2S on the second core: RMS once a second as relative dB, `hum` (share of energy in the 45-75 Hz band) from an FFT about every 5 s |
-| Wi-Fi | `Velxio-GUEST`, open network, DHCP, DNS for the broker |
-| MQTT | `esp-mqtt`, client id = device id, keepalive 30 s, QoS 0. Last will: retained `status` `offline` |
-| `status` | Retained `online` with the firmware version after every connect, then it subscribes to its `cmd` topic |
-| `telemetry` | Every 10 s: `people` from the latest frame, `noise`, `hum`. Skipped while the audio values are stale |
-| `run_check` | Takes a fresh frame captured after the request and runs the detector on that same frame. People found: `occupied`, no photo. Nobody: JPEG 640x480 at quality 85 in `check_result`. Failure, or a detection it cannot trust: `error` with a `reason` |
-| `display` | Received and printed to the serial log. The LCD shows the camera preview |
+The MQTT task attempts a telemetry publish every ten seconds. It skips the publish if the count or audio measurements are stale or unavailable, or if the broker is disconnected.
 
-The device does not know room types, bookings or users. The backend decides everything, see [ARCHITECTURE.md](ARCHITECTURE.md#who-decides-what).
+## Room Check
 
-## Serial log
+1. A `run_check` command wakes the camera task. The task waits for a valid frame captured after the request and runs the people detector on that frame.
+2. A positive detection returns `occupied`. Camera or inference failures return `error`. Both replies omit the photo.
+3. A zero-person detection with valid audio allows the firmware to compute mean brightness and encode that frame as a JPEG. The device checks that the MQTT packet fits its 64 KiB buffer before sending it. A timeout, invalid audio or an oversized photo returns `error`.
 
-Every step prints one line with a tag, for example `[WIFI]`, `[MQTT]`, `[TELEMETRY] | state=sent | people=0 | noise=...`, `[CHECK]`, `[CMD] | payload=...`, `[CAMERA]`, `[LCD]`. Open the Serial Monitor in Velxio at 115200 baud.
+The device replies on the `event` topic and echoes the `requestId`. A repeated ID may replay the previous result. The device uses a 29-second budget per check. The photo gate relies on the detector's result, so a missed detection can still lead to an image being sent.
 
-## Measured
+## Serial diagnostics
 
-- People detector in Velxio (scalar kernels): the reference photo gave 3 people with the same boxes and scores as the CPU reference, outputs equal bit for bit. About 4.7 s per detection.
-- `check_result` messages up to 64 KB from Velxio through flespi arrive complete. More in [dev-notes/VELXIO_AND_BROKER_TESTS.md](dev-notes/VELXIO_AND_BROKER_TESTS.md).
+Open Serial at **115200 baud**. Find local capture and inference in `[CAMERA]` and `[RESULT]`, connectivity in `[WIFI]` and `[MQTT]`, periodic measurements in `[TELEMETRY]` and command replies in `[CHECK]`. The `display` command appears in `[CMD]` while the LCD continues to show the preview.

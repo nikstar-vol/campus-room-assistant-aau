@@ -1,6 +1,6 @@
 # Velxio and broker tests
 
-Notes from the feasibility and network tests (28-29 Nov). The decisions that came out of them are in [DECISIONS.md](../DECISIONS.md), the workarounds in [COMMUNICATION.md](../COMMUNICATION.md#9-how-we-connected-and-what-we-worked-around).
+Notes from the feasibility and network tests on 28–29 November 2026. These observations refer to early simulator builds. See the [export verification](../../firmware/esp32-s3-eye-milestones/BUILD-RESULTS.md) for the status of the milestone images.
 
 ## Board choice (tools/velxio-tests)
 
@@ -24,9 +24,9 @@ With `fb_count 2` and `CAMERA_GRAB_LATEST` the camera driver prints `cam_hal: FB
 
 `pedestrian_detect` (Pico S8 v1) with scalar kernels found 3 people on the reference photo with the same boxes and scores as the CPU reference. The input and all six output CRCs matched bit for bit. About 4.7 s per detection, about 6.5 MB PSRAM free.
 
-## flespi broker (tools/broker-test)
+## flespi broker tests
 
-`tools/broker-test/broker-test.mjs` connects with the three role tokens (read from its own `.env`, never printed) and checks every allowed and forbidden action by **delivery**, not by SUBACK codes.
+The team tested broker permissions with three role tokens. The test checked whether each message was delivered, since a successful subscription acknowledgement alone did not establish delivery.
 
 | Check from Velxio and the test | Result |
 |---|---|
@@ -39,4 +39,4 @@ With `fb_count 2` and `CAMERA_GRAB_LATEST` the camera driver prints `cam_hal: FB
 
 ## Firmware upload vs build in Velxio
 
-Firmware loaded with File → Upload firmware ran (camera, detector, audio), but never reached the network. A PCAP of the simulated network showed DHCP and ARP, but the TCP SYN to the broker got no answer. The firmware built inside Velxio in ESP-IDF mode connects. See [FIRMWARE.md](../FIRMWARE.md).
+In these tests, firmware loaded with File → Upload firmware ran the camera, detector and audio. A packet capture showed DHCP and ARP traffic, while the TCP SYN to the broker went unanswered. An earlier build made inside Velxio in ESP-IDF mode connected successfully. See [FIRMWARE.md](../FIRMWARE.md).
