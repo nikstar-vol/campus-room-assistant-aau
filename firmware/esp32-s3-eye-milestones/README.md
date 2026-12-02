@@ -23,7 +23,7 @@ On Windows, use a short checkout path such as `C:\src\eye` to leave room for the
 
 The included `main/secrets.h.example` leaves passwords and MQTT credentials empty. For an authenticated build, copy it to `main/secrets.h`, set the private values locally and rebuild. Keep this header and the resulting private binary outside version control.
 
-With the example room ID, the MQTT topic prefix is `aau-hack-ping_india/rooms/a-2-14/`. For milestones 04–06, publish `{"v":1,"cmd":"run_check","requestId":"chk-1"}` to `cmd` and observe the matching request ID on `event`. Read `status` for the device state and `telemetry` for the periodic measurements supported by that milestone.
+After the device connects, use the [device MQTT guide](../../docs/CONTRACT.md) to subscribe to its topics and send a `run_check` command in milestones 04–06. Earlier Velxio tests connected to the broker through a native ESP-IDF build. A merged image is useful for local camera and detector checks. See the [simulator network notes](../../docs/dev-notes/VELXIO_AND_BROKER_TESTS.md) for the distinction.
 
 ## Reproducible dependencies
 

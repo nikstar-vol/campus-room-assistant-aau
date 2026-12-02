@@ -1,7 +1,0 @@
-.note {
-  padding: 10px 14px;
-  border: 2px dashed var(--text-muted);
-  border-radius: var(--radius-sm);
-  background: var(--state-offline);
-  font-weight: 600;
-}
